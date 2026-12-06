@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Student Dashboard</title>
+<style>
+  /* Layout: one sheet-like column. Purple title band, green section bars, blue table headers, grey label cells, as in the HostelDB dashboard. */
+  :root {
+    color-scheme: light;
+    --bg: #ffffff;
+    --fg: #111111;
+    --muted: #666666;
+    --grid: #d9d9d9;
+    --label-bg: #f3f3f3;
+    --title-bg: #351c75;
+    --section: #38761d;
+    --head: #0000ff;
+    --input-bg: #fff2cc;
+    --ok: #d9ead3;
+    --bad: #f4cccc;
+    --warn: #fff2cc;
+    --link: #1155cc;
+    --on-bar: #ffffff;
+    --font: Arial, "Helvetica Neue", Helvetica, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #15151a; --fg: #e9e9ee; --muted: #9b9ba6; --grid: #33333b; --label-bg: #23232a;
+      --title-bg: #3f2b8f; --section: #2f6a1f; --head: #2a2ad4; --input-bg: #4a3f12;
+      --ok: #23472a; --bad: #5a2626; --warn: #4a3f12; --link: #8ab4f8;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #15151a; --fg: #e9e9ee; --muted: #9b9ba6; --grid: #33333b; --label-bg: #23232a;
+    --title-bg: #3f2b8f; --section: #2f6a1f; --head: #2a2ad4; --input-bg: #4a3f12;
+    --ok: #23472a; --bad: #5a2626; --warn: #4a3f12; --link: #8ab4f8;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font);
+    font-size: 13px;
+    line-height: 1.35;
+    padding-top: max(0px, env(safe-area-inset-top, 0px));
+    padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px));
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .sheet { max-width: 1280px; margin-inline: auto; }
+
+  .title {
+    background: var(--title-bg);
+    color: var(--on-bar);
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: .02em;
+    padding: 8px 10px;
+    margin-top: 12px;
+  }
+
+  .controls {
+    display: grid;
+    grid-template-columns: minmax(130px, 220px) minmax(0, 300px) auto;
+    border-bottom: 3px solid var(--grid);
+  }
+  .controls > * { padding: 5px 8px; display: flex; align-items: center; min-width: 0; }
+  .controls .lbl { font-weight: 700; }
+  .controls .muted { color: var(--muted); }
+  .controls .who {
+    font-weight: 700;
+    background: var(--input-bg);
+    border: 1px solid var(--grid);
+    margin: 3px 0;
+    overflow-wrap: anywhere;
+  }
+  .controls button {
+    font: 13px var(--font);
+    color: var(--fg);
+    background: var(--label-bg);
+    border: 1px solid var(--grid);
+    padding: 4px 12px;
+    cursor: pointer;
+  }
+  .controls button:hover:not(:disabled) { border-color: var(--muted); }
+  .controls button:disabled { opacity: .6; cursor: default; }
+  .controls .refresh { justify-content: flex-start; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+
+  .bar {
+    background: var(--section);
+    color: var(--on-bar);
+    font-weight: 700;
+    padding: 5px 8px;
+    margin-top: 14px;
+  }
+
+  /* occupant details: two label/value columns */
+  .details { display: grid; grid-template-columns: 1fr 1fr; }
+  .kv { display: grid; grid-template-columns: minmax(110px, 190px) minmax(0, 1fr); margin: 0; }
+  .kv dt, .kv dd { margin: 0; padding: 4px 8px; border-bottom: 1px solid var(--grid); overflow-wrap: anywhere; }
+  .kv dt { font-weight: 700; background: var(--label-bg); }
+  .kv dd a { color: var(--link); }
+
+  /* tables */
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th {
+    background: var(--head);
+    color: var(--on-bar);
+    text-align: left;
+    font-weight: 700;
+    padding: 4px 8px;
+    white-space: nowrap;
+  }
+  td { padding: 4px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; text-align: left; }
+  td.ok { background: var(--ok); }
+  td.bad { background: var(--bad); }
+  td.warn { background: var(--warn); }
+  tr.total td { font-weight: 700; background: var(--label-bg); }
+  .empty { padding: 8px; font-style: italic; color: var(--muted); }
+
+  /* summary */
+  .summary { display: grid; grid-template-columns: minmax(180px, 330px) minmax(0, 1fr); margin: 0; }
+  .summary dt, .summary dd { margin: 0; padding: 4px 8px; border-bottom: 1px solid var(--grid); }
+  .summary dt { font-weight: 700; }
+  .summary dd { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .summary dd.ok { background: var(--ok); }
+  .summary dd.bad { background: var(--bad); }
+  .breakdown { max-width: 560px; margin-top: 14px; }
+
+  .state { padding: 16px 8px; color: var(--muted); }
+  .state.error { color: var(--fg); background: var(--bad); margin-top: 14px; }
+  .state strong { display: block; margin-bottom: 2px; }
+
+  @media (max-width: 760px) {
+    .details { grid-template-columns: 1fr; }
+    .controls { grid-template-columns: minmax(0, 1fr); }
+    .controls .refresh { padding-top: 0; }
+    .title { font-size: 18px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #out { transition: opacity .15s; }
+    #out.busy { opacity: .55; }
+  }
+</style>
+</head>
+<body>
+
+<main class="sheet">
+  <header class="title">STUDENT DASHBOARD</header>
+
+  <div class="controls">
+    <div class="lbl">Occupant:</div>
+    <div class="who" id="who">-</div>
+    <div class="refresh"><button id="refresh" type="button" disabled>Refresh Dashboard</button></div>
+    <div class="muted">Last updated:</div>
+    <div class="muted" id="stamp">-</div>
+    <div></div>
+  </div>
+
+  <div id="out" aria-live="polite"></div>
+</main>
+
+<script>
+(function () {
+  /* Paste the Web app URL (ends in /exec) from the Apps Script deployment. */
+  var API_URL = "https://script.google.com/macros/s/AKfycbyKADbLiH4CWvv9VVBD5KDp3P6THiplDtp_Thv8dmQK3oEBjur9DcfnhGxqri3ffdbpng/exec";
+  var TIMEOUT_MS = 30000;
+
+  var out = document.getElementById("out");
+  var who = document.getElementById("who");
+  var stamp = document.getElementById("stamp");
+  var btn = document.getElementById("refresh");
+  var token = (new URLSearchParams(location.search).get("token") || "").trim();
+  var loading = false;
+
+  function esc(v) {
+    return String(v == null ? "" : v).replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
+  function money(n) { return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function num(v) { var n = Number(v); return isNaN(n) ? 0 : n; }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  }
+  function tone(status) {
+    var s = String(status).toLowerCase();
+    if (s === "paid" || s === "completed") return "ok";
+    if (s === "unpaid" || s === "failed" || s === "cancelled" || s === "canceled") return "bad";
+    if (s === "partial" || s === "partially paid" || s === "pending") return "warn";
+    return "";
+  }
+  function indexOf(head) {
+    var m = {};
+    head.forEach(function (h, i) { m[h] = i; });
+    return m;
+  }
+
+  /* ---------- views ---------- */
+  function showState(title, text, isError) {
+    out.className = "";
+    out.innerHTML = '<div class="state' + (isError ? " error" : "") + '"><strong>' + esc(title) + "</strong>" + esc(text) + "</div>";
+  }
+
+  function kv(list) {
+    return '<dl class="kv">' + list.map(function (f) {
+      var v = f[1];
+      var html;
+      if (typeof v === "string" && /^https?:\/\//i.test(v)) {
+        html = '<a href="' + esc(v) + '" target="_blank" rel="noopener noreferrer">Open link</a>';
+      } else {
+        html = String(v) === "" ? "-" : esc(v);
+      }
+      return "<dt>" + esc(f[0]) + "</dt><dd>" + html + "</dd>";
+    }).join("") + "</dl>";
+  }
+
+  function table(block) {
+    if (!block.rows.length) return '<div class="empty">No records found.</div>';
+    var si = block.head.indexOf("Status");
+    return '<div class="scroll"><table><thead><tr>' +
+      block.head.map(function (h) { return "<th>" + esc(h) + "</th>"; }).join("") +
+      "</tr></thead><tbody>" +
+      block.rows.map(function (r) {
+        return "<tr>" + r.map(function (c, i) {
+          return "<td" + (i === si ? ' class="' + tone(c) + '"' : "") + ">" + esc(c) + "</td>";
+        }).join("") + "</tr>";
+      }).join("") + "</tbody></table></div>";
+  }
+
+  function summary(data) {
+    var ic = indexOf(data.invoices.head), pc = indexOf(data.payments.head);
+    var fee = 0, disc = 0, paid = 0, dues = 0, overdue = 0, nextDue = "";
+    var counts = {}, byType = {}, t = today();
+
+    data.invoices.rows.forEach(function (r) {
+      var d = num(r[ic["Unpaid Dues"]]);
+      var ft = String(r[ic["Fee Type"]] || "Other");
+      var st = String(r[ic["Status"]] || "Unknown");
+      var due = String(r[ic["Due date"]] || "");
+      fee += num(r[ic["Fee Amount"]]); disc += num(r[ic["Discount"]]);
+      paid += num(r[ic["Amount Paid"]]); dues += d;
+      counts[st] = (counts[st] || 0) + 1;
+      var b = byType[ft] || (byType[ft] = { fee: 0, disc: 0, paid: 0, dues: 0 });
+      b.fee += num(r[ic["Fee Amount"]]); b.disc += num(r[ic["Discount"]]);
+      b.paid += num(r[ic["Amount Paid"]]); b.dues += d;
+      if (d > 0 && due) {
+        if (due < t) overdue += d;
+        if (!nextDue || due < nextDue) nextDue = due;
+      }
+    });
+
+    var payTotal = 0, payCount = 0, lastPay = "";
+    data.payments.rows.forEach(function (r) {
+      if (String(r[pc["Status"]]).toLowerCase() !== "completed") return;
+      payTotal += num(r[pc["Amount Paid"]]); payCount++;
+      var when = String(r[pc["Created At"]] || "");
+      if (when > lastPay) lastPay = when;
+    });
+    var diff = Math.round((paid - payTotal) * 100) / 100;
+
+    var rows = [["Occupant Status:", data.occupant.status || "-", ""], ["Total Invoices:", data.invoices.rows.length, ""]];
+    Object.keys(counts).sort().forEach(function (k) { rows.push(["Invoices " + k + ":", counts[k], ""]); });
+    rows.push(
+      ["Total Fees Invoiced:", money(fee), ""],
+      ["Total Discount Given:", money(disc), ""],
+      ["Net Payable (Fees - Discount):", money(fee - disc), ""],
+      ["Total Paid (per Invoices):", money(paid), ""],
+      ["Total Unpaid Dues:", money(dues), dues > 0 ? "bad" : "ok"],
+      ["Overdue Amount (past due date):", money(overdue), overdue > 0 ? "bad" : ""],
+      ["Next Due Date:", dues > 0 && nextDue ? nextDue : "-", ""],
+      ["Completed Payments (count):", payCount, ""],
+      ["Completed Payments (total):", money(payTotal), ""],
+      ["Last Payment At:", lastPay || "-", ""],
+      ["Invoices vs Payments Check:", diff === 0 ? "Matches" : "MISMATCH (invoices show " + diff + " more than payments)", diff === 0 ? "ok" : "bad"]
+    );
+
+    var types = Object.keys(byType).map(function (k) {
+      var b = byType[k]; return [k, b.fee, b.disc, b.paid, b.dues];
+    });
+    var tbl = '<div class="breakdown scroll"><table><thead><tr><th>Fee Type</th><th>Invoiced</th><th>Discount</th><th>Paid</th><th>Unpaid Dues</th></tr></thead><tbody>' +
+      types.map(function (r) {
+        return "<tr>" + r.map(function (c) { return "<td>" + esc(typeof c === "number" ? money(c) : c) + "</td>"; }).join("") + "</tr>";
+      }).join("") +
+      '<tr class="total"><td>TOTAL</td><td>' + money(fee) + "</td><td>" + money(disc) + "</td><td>" + money(paid) + "</td><td>" + money(dues) + "</td></tr>" +
+      "</tbody></table></div>";
+
+    return '<dl class="summary">' + rows.map(function (r) {
+      return "<dt>" + esc(r[0]) + '</dt><dd class="' + r[2] + '">' + esc(r[1]) + "</dd>";
+    }).join("") + "</dl>" + tbl;
+  }
+
+  function render(data) {
+    var half = Math.ceil(data.fields.length / 2);
+    who.textContent = data.occupant.id + " - " + data.occupant.name;
+    stamp.textContent = data.generatedAt || "";
+    out.className = "";
+    out.innerHTML =
+      '<div class="bar">OCCUPANT DETAILS</div>' +
+      '<div class="details">' + kv(data.fields.slice(0, half)) + kv(data.fields.slice(half)) + "</div>" +
+      '<div class="bar">ALL INVOICES  (' + data.invoices.rows.length + ")</div>" + table(data.invoices) +
+      '<div class="bar">ALL PAYMENTS  (' + data.payments.rows.length + ")</div>" + table(data.payments) +
+      '<div class="bar">SUMMARY</div>' + summary(data);
+  }
+
+  /* ---------- loading ---------- */
+  function setLoading(on) {
+    loading = on;
+    btn.disabled = on;
+    if (on && out.firstChild && !out.querySelector(".state")) out.className = "busy";
+    if (!on) out.className = out.className.replace("busy", "").trim();
+  }
+
+  function load() {
+    if (loading) return;
+    if (!token) {
+      showState("No access token", "Open the dashboard link you were given. It contains your access token.", true);
+      return;
+    }
+    if (API_URL.indexOf("PASTE_YOUR") === 0) {
+      showState("Not connected yet", "Set API_URL at the top of the script in index.html to your Apps Script Web app URL.", true);
+      return;
+    }
+    setLoading(true);
+    if (!out.firstChild) showState("Loading", "Fetching your dashboard...", false);
+
+    var ctl = new AbortController();
+    var timer = setTimeout(function () { ctl.abort(); }, TIMEOUT_MS);
+    fetch(API_URL + "?token=" + encodeURIComponent(token), { signal: ctl.signal })
+      .then(function (r) {
+        if (!r.ok) throw new Error("http " + r.status);
+        return r.json();
+      })
+      .then(function (data) {
+        if (data && data.ok) { render(data); return; }
+        who.textContent = "-";
+        stamp.textContent = "-";
+        if (data && data.error === "invalid_token") {
+          showState("This link is not valid", "Ask the hostel office for your current dashboard link.", true);
+        } else {
+          showState("Something went wrong", "The dashboard could not be prepared. Try again in a minute.", true);
+        }
+      })
+      .catch(function () {
+        showState("Could not load your dashboard", "Check your connection and press Refresh Dashboard.", true);
+      })
+      .then(function () {
+        clearTimeout(timer);
+        setLoading(false);
+      });
+  }
+
+  btn.addEventListener("click", load);
+  btn.disabled = false;
+  load();
+})();
+</script>
+</body>
+</html>
