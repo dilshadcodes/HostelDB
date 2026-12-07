@@ -222,7 +222,7 @@
     <div class="lbl">Student:</div>
     <div class="who" id="who">-</div>
     <div class="refresh">
-      <button id="refresh" type="button" disabled>Refresh Dashboard</button>
+      <button id="refresh" type="button" disabled>Refresh Page</button>
       <button id="lessonsBtn" type="button" disabled>Go to Lessons</button>
     </div>
     <div class="muted">Last updated:</div>
@@ -480,7 +480,7 @@
     if (code === "invalid_token") return "This link is not valid. Ask for your current dashboard link.";
     if (code === "not_paid") return "Your access is not active.";
     if (code === "not_allowed") return "This item cannot be marked completed.";
-    if (code === "not_found") return "This item is not on today's routine any more. Refresh the dashboard.";
+    if (code === "not_found") return "This item is not on today's routine any more. Refresh the page.";
     if (code === "busy") return "The system is busy. Try again in a moment.";
     return "Something went wrong. Try again in a minute.";
   }
@@ -513,7 +513,7 @@
         }
       })
       .catch(function () {
-        showState("Could not load your dashboard", "Check your connection and press Refresh Dashboard.", true);
+        showState("Could not load your dashboard", "Check your connection and press Refresh Page.", true);
       })
       .then(function () { setLoading(false); });
   }
@@ -534,6 +534,25 @@
       })
       .catch(function () {
         showMsg("Could not load the lessons. Check your connection and try again.", false);
+      })
+      .then(function () { setLoading(false); });
+  }
+
+  function refreshPage() {
+    if (!showingLessons) {
+      load(false);
+      return;
+    }
+    if (loading || saving || !ready) return;
+    showMsg("");
+    setLoading(true);
+    call({ action: "lessons" })
+      .then(function (data) {
+        if (data && data.ok) { renderLessons(data); return; }
+        showMsg(failText(data && data.error), false);
+      })
+      .catch(function () {
+        showMsg("Could not refresh the lessons. Check your connection and try again.", false);
       })
       .then(function () { setLoading(false); });
   }
@@ -584,7 +603,7 @@
     if (t) { e.preventDefault(); toggleCut(t); }
   });
 
-  btn.addEventListener("click", function () { load(false); });
+  btn.addEventListener("click", refreshPage);
   lessonsBtn.addEventListener("click", loadLessons);
   syncButtons();
   load(false);
