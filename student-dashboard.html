@@ -7,7 +7,6 @@
 <meta name="referrer" content="no-referrer">
 <title>Student Dashboard</title>
 <style>
-  /* Layout: one full-width sheet. Purple title band, green section bars, blue table headers, grey label cells, same as the Occupant Dashboard. */
   :root {
     color-scheme: light;
     --bg: #ffffff;
@@ -66,11 +65,7 @@
     overflow-x: hidden;
     overscroll-behavior-x: none;
     scrollbar-width: none;
-
-    /* no zoom: allow scrolling/panning only */
     touch-action: pan-x pan-y;
-
-    /* no text selection / copy */
     -webkit-user-select: none;
     -moz-user-select: none;
     user-select: none;
@@ -130,14 +125,12 @@
     margin-top: 14px;
   }
 
-  /* student details (desktop): two label/value columns */
   .details { display: grid; grid-template-columns: 1fr 1fr; }
   .kv { display: grid; grid-template-columns: minmax(110px, 190px) minmax(0, 1fr); margin: 0; align-content: start; }
   .kv dt, .kv dd { margin: 0; padding: 4px 8px; border-bottom: 1px solid var(--grid); overflow-wrap: anywhere; }
   .kv dt { font-weight: 700; background: var(--label-bg); }
   .kv dd a { color: var(--link); }
 
-  /* Tables may still be swiped horizontally inside their own area; their scrollbar indicators are hidden. */
   .scroll {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
@@ -163,11 +156,9 @@
   td.miss { background: var(--miss); }
   .empty { padding: 8px; font-style: italic; color: var(--muted); }
 
-  /* cells cut at 25 characters; tap to open the full text (wraps inside a fixed width), tap again to cut */
   .tr { cursor: pointer; }
   .tr.open { display: inline-block; white-space: normal; max-width: 260px; }
 
-  /* Completed button inside a table */
   td button.done {
     font: 12px var(--font);
     color: var(--fg);
@@ -179,13 +170,11 @@
   td button.done:hover:not(:disabled) { border-color: var(--muted); }
   td button.done:disabled { opacity: .6; cursor: default; }
 
-  /* progress summary (desktop) */
   .summary { display: grid; grid-template-columns: minmax(180px, 330px) minmax(0, 1fr); margin: 0; }
   .summary dt, .summary dd { margin: 0; padding: 4px 8px; border-bottom: 1px solid var(--grid); }
   .summary dt { font-weight: 700; }
   .summary dd { font-weight: 700; font-variant-numeric: tabular-nums; }
 
-  /* mobile-only horizontal tables (Details and Summary) */
   .mobile-only { display: none; }
   .mobile-only td { font-weight: 700; }
 
@@ -216,7 +205,7 @@
     <div class="who" id="who">-</div>
     <div class="refresh">
       <button id="refresh" type="button" disabled>Refresh Dashboard</button>
-      <button id="contents" type="button" disabled>Contents</button>
+      <button id="lessons" type="button" disabled>Lessons</button>
     </div>
     <div class="muted">Last updated:</div>
     <div class="muted" id="stamp">-</div>
@@ -233,7 +222,6 @@
   var opt = { passive: false };
   function stop(e) { e.preventDefault(); }
 
-  /* pinch zoom (iOS Safari gestures, multi-touch) */
   ["gesturestart", "gesturechange", "gestureend"].forEach(function (n) {
     document.addEventListener(n, stop, opt);
   });
@@ -241,7 +229,6 @@
     if (e.touches && e.touches.length > 1) e.preventDefault();
   }, opt);
 
-  /* desktop: Ctrl/Cmd + wheel, Ctrl/Cmd + (+ - 0) */
   window.addEventListener("wheel", function (e) {
     if (e.ctrlKey || e.metaKey) e.preventDefault();
   }, opt);
@@ -254,7 +241,6 @@
     }
   });
 
-  /* copy, cut, select, context menu, drag */
   ["copy", "cut", "selectstart", "contextmenu", "dragstart"].forEach(function (n) {
     document.addEventListener(n, stop);
   });
@@ -264,20 +250,23 @@
   });
 
   /* ---------- dashboard ---------- */
-  /* Paste the Web app URL (ends in /exec) from the Apps Script deployment. */
   var API_URL = "https://script.google.com/macros/s/AKfycbx0OC9-jexb0rupZyrcwJH5aE9syExoDGdBfkGa6KjzrrhqKmT9d-pCSAn2oirs9d4i/exec";
+  /* Paste the Web app URL (ends in /exec) of the Lessons script here. */
+  var LESSONS_API_URL = "PASTE_YOUR_LESSONS_SCRIPT_EXEC_URL";
   var TIMEOUT_MS = 30000;
-  var CUT = 25;                                                  /* characters shown before "..." */
+  var CUT = 25;
   var CUT_COLS = { "Chapter": 1, "Topics": 1, "Lecture Description": 1 };
 
   var out = document.getElementById("out");
   var who = document.getElementById("who");
   var stamp = document.getElementById("stamp");
   var btn = document.getElementById("refresh");
+  var lessonsBtn = document.getElementById("lessons");
   var msg = document.getElementById("msg");
   var token = (new URLSearchParams(location.search).get("token") || "").trim();
   var loading = false;
   var saving = false;
+  var view = "dashboard";
 
   function esc(v) {
     return String(v == null ? "" : v).replace(/[&<>"]/g, function (c) {
@@ -299,7 +288,6 @@
     }
     return String(v) === "" ? "-" : esc(v);
   }
-  /* long text: first 25 characters, tap to open or close the full text */
   function cutHtml(v) {
     var s = String(v == null ? "" : v).replace(/\s*\n\s*/g, " | ").trim();
     if (!s) return "-";
@@ -325,7 +313,6 @@
     }).join("") + "</dl>";
   }
 
-  /* one header row (labels) + one value row, scrolls sideways on mobile */
   function rowTable(list) {
     return '<div class="scroll mobile-only"><table><thead><tr>' +
       list.map(function (f) { return "<th>" + esc(f[0]) + "</th>"; }).join("") +
@@ -334,7 +321,6 @@
       "</tr></tbody></table></div>";
   }
 
-  /* plain table (progress): Status coloured, long columns cut */
   function table(block) {
     if (!block.rows.length) return '<div class="empty">No records found.</div>';
     var si = block.head.indexOf("Status");
@@ -350,7 +336,6 @@
       }).join("") + "</tbody></table></div>";
   }
 
-  /* routine table (today's lessons / revisions): adds the Completed button column after Status */
   function routineTable(block, emptyText) {
     if (!block.rows.length) return '<div class="empty">' + esc(emptyText) + "</div>";
     var si = block.head.indexOf("Status");
@@ -409,20 +394,38 @@
         summary(data.progress) + '<div style="height:14px"></div>' + table(data.progress);
   }
 
+  /* chapter-wise lessons (from the Lessons script) */
+  function renderLessons(data) {
+    who.textContent = data.student.id + " - " + data.student.name;
+    stamp.textContent = data.generatedAt || "";
+    out.className = "";
+    var html = '<div class="bar">LESSONS  (' + data.total + ")</div>";
+    if (!data.chapters.length) {
+      html += '<div class="empty">No lessons have been added yet.</div>';
+    } else {
+      data.chapters.forEach(function (c) {
+        html += '<div class="bar">' + esc(c.subject) + " - " + esc(c.chapter) + "  (" + c.rows.length + ")</div>" +
+                table({ head: c.head, rows: c.rows });
+      });
+    }
+    out.innerHTML = html;
+  }
+
   /* ---------- loading ---------- */
   function setLoading(on) {
     loading = on;
     btn.disabled = on || saving;
+    lessonsBtn.disabled = on || saving;
     if (on && out.firstChild && !out.querySelector(".state")) out.className = "busy";
     if (!on) out.className = out.className.replace("busy", "").trim();
   }
 
-  function call(params) {
+  function call(params, base) {
     var ctl = new AbortController();
     var timer = setTimeout(function () { ctl.abort(); }, TIMEOUT_MS);
     var qs = "token=" + encodeURIComponent(token);
     Object.keys(params || {}).forEach(function (k) { qs += "&" + k + "=" + encodeURIComponent(params[k]); });
-    return fetch(API_URL + "?" + qs, { signal: ctl.signal })
+    return fetch((base || API_URL) + "?" + qs, { signal: ctl.signal })
       .then(function (r) {
         if (!r.ok) throw new Error("http " + r.status);
         return r.json();
@@ -451,6 +454,8 @@
       showState("Not connected yet", "Set API_URL at the top of the script in index.html to your Apps Script Web app URL.", true);
       return;
     }
+    view = "dashboard";
+    lessonsBtn.textContent = "Lessons";
     setLoading(true);
     if (!out.firstChild) showState("Loading", "Fetching your dashboard...", false);
 
@@ -473,6 +478,40 @@
       .then(function () { setLoading(false); });
   }
 
+  function loadLessons() {
+    if (loading || saving) return;
+    showMsg("");
+    if (!token) {
+      showState("No access token", "Open the dashboard link you were given. It contains your access token.", true);
+      return;
+    }
+    if (LESSONS_API_URL.indexOf("PASTE_YOUR") === 0) {
+      showMsg("Lessons script is not connected yet. Set LESSONS_API_URL.", false);
+      return;
+    }
+    setLoading(true);
+    if (!out.firstChild) showState("Loading", "Fetching your lessons...", false);
+
+    call({}, LESSONS_API_URL)
+      .then(function (data) {
+        if (data && data.ok) {
+          view = "lessons";
+          lessonsBtn.textContent = "Dashboard";
+          renderLessons(data);
+        } else if (data && data.error === "invalid_token") {
+          showState("This link is not valid", "Ask for your current dashboard link.", true);
+        } else if (data && data.error === "not_paid") {
+          showState("Access not active", "Your access is not active. Please contact the office.", true);
+        } else {
+          showState("Something went wrong", "Lessons could not be loaded. Try again in a minute.", true);
+        }
+      })
+      .catch(function () {
+        showState("Could not load lessons", "Check your connection and try again.", true);
+      })
+      .then(function () { setLoading(false); });
+  }
+
   /* ---------- clicks: Completed button, cut text ---------- */
   function toggleCut(el) {
     var open = el.classList.toggle("open");
@@ -489,6 +528,7 @@
     if (!window.confirm("Mark " + name + " as completed?")) return;
     saving = true;
     btn.disabled = true;
+    lessonsBtn.disabled = true;
     t.disabled = true;
     t.textContent = "Saving...";
     showMsg("");
@@ -500,6 +540,7 @@
           load(true);
         } else {
           btn.disabled = false;
+          lessonsBtn.disabled = false;
           t.disabled = false;
           t.textContent = "Completed";
           showMsg(failText(d && d.error), false);
@@ -508,6 +549,7 @@
       .catch(function () {
         saving = false;
         btn.disabled = false;
+        lessonsBtn.disabled = false;
         t.disabled = false;
         t.textContent = "Completed";
         showMsg("Could not save. Check your connection and try again.", false);
@@ -519,8 +561,15 @@
     if (t) { e.preventDefault(); toggleCut(t); }
   });
 
-  btn.addEventListener("click", function () { load(false); });
+  btn.addEventListener("click", function () {
+    if (view === "lessons") loadLessons(); else load(false);
+  });
+  lessonsBtn.addEventListener("click", function () {
+    if (view === "lessons") load(false); else loadLessons();
+  });
+
   btn.disabled = false;
+  lessonsBtn.disabled = false;
   load(false);
 })();
 </script>
