@@ -189,6 +189,19 @@
   .mobile-only { display: none; }
   .mobile-only td { font-weight: 700; }
 
+  /* Lessons page: one collapsible block per subject, one table per chapter */
+  details.subj > summary { list-style: none; cursor: pointer; }
+  details.subj > summary::-webkit-details-marker { display: none; }
+  details.subj > summary::before { content: "\25BE  "; }
+  details.subj:not([open]) > summary::before { content: "\25B8  "; }
+  .chap { background: var(--label-bg); font-weight: 700; padding: 4px 8px; border-bottom: 1px solid var(--grid); margin-top: 8px; overflow-wrap: anywhere; }
+  .back { padding: 8px; }
+  .back button {
+    font: 13px var(--font); color: var(--fg); background: var(--label-bg);
+    border: 1px solid var(--grid); padding: 4px 12px; cursor: pointer;
+  }
+  .back button:hover:not(:disabled) { border-color: var(--muted); }
+
   .state { padding: 16px 8px; color: var(--muted); }
   .state.error { color: var(--fg); background: var(--bad); margin-top: 14px; }
   .state strong { display: block; margin-bottom: 2px; }
@@ -216,7 +229,7 @@
     <div class="who" id="who">-</div>
     <div class="refresh">
       <button id="refresh" type="button" disabled>Refresh Dashboard</button>
-      <button id="contents" type="button" disabled>Contents</button>
+      <button id="lessonsBtn" type="button" disabled>Lessons</button>
     </div>
     <div class="muted">Last updated:</div>
     <div class="muted" id="stamp">-</div>
@@ -274,10 +287,17 @@
   var who = document.getElementById("who");
   var stamp = document.getElementById("stamp");
   var btn = document.getElementById("refresh");
+  var lessonsBtn = document.getElementById("lessonsBtn");
   var msg = document.getElementById("msg");
   var token = (new URLSearchParams(location.search).get("token") || "").trim();
   var loading = false;
   var saving = false;
+  var ready = false;                                             /* true once the dashboard loaded for a valid token */
+  var lastData = null;                                           /* last dashboard JSON, so "Back" is instant */
+  function syncButtons() {
+    btn.disabled = loading || saving;
+    lessonsBtn.disabled = loading || saving || !ready;
+  }
 
   function esc(v) {
     return String(v == null ? "" : v).replace(/[&<>"]/g, function (c) {
@@ -393,6 +413,8 @@
   }
 
   function render(data) {
+    lastData = data;
+    ready = true;
     var half = Math.ceil(data.details.length / 2);
     who.textContent = data.student.id + " - " + data.student.name;
     stamp.textContent = data.generatedAt || "";
@@ -409,10 +431,32 @@
         summary(data.progress) + '<div style="height:14px"></div>' + table(data.progress);
   }
 
+  /* Lessons page: Subject > Chapter > lessons (Contents sheet) */
+  function renderLessons(data) {
+    who.textContent = data.student.id + " - " + data.student.name;
+    stamp.textContent = data.generatedAt || "";
+    out.className = "";
+    var html = '<div class="back"><button type="button" class="back-btn">&larr; Back to Dashboard</button></div>';
+    if (!data.subjects.length) {
+      html += '<div class="bar">LESSONS</div><div class="empty">No lessons have been published yet.</div>';
+    } else {
+      data.subjects.forEach(function (sub) {
+        html += '<details class="subj" open><summary class="bar">' + esc(sub.name) + "  (" + sub.total + ")</summary>";
+        sub.chapters.forEach(function (ch) {
+          html += '<div class="chap">' + esc(ch.name || ch.id || "Chapter") + "  (" + ch.rows.length + ")</div>" +
+            table({ head: data.head, rows: ch.rows });
+        });
+        html += "</details>";
+      });
+    }
+    out.innerHTML = html;
+    window.scrollTo(0, 0);
+  }
+
   /* ---------- loading ---------- */
   function setLoading(on) {
     loading = on;
-    btn.disabled = on || saving;
+    syncButtons();
     if (on && out.firstChild && !out.querySelector(".state")) out.className = "busy";
     if (!on) out.className = out.className.replace("busy", "").trim();
   }
@@ -473,22 +517,42 @@
       .then(function () { setLoading(false); });
   }
 
-  /* ---------- clicks: Completed button, cut text ---------- */
+  function loadLessons() {
+    if (loading || saving || !ready) return;
+    showMsg("");
+    setLoading(true);
+    call({ action: "lessons" })
+      .then(function (data) {
+        if (data && data.ok) { renderLessons(data); return; }
+        showMsg(failText(data && data.error), false);
+      })
+      .catch(function () {
+        showMsg("Could not load the lessons. Check your connection and try again.", false);
+      })
+      .then(function () { setLoading(false); });
+  }
+
+  /* ---------- clicks: Completed button, cut text, back ---------- */
   function toggleCut(el) {
     var open = el.classList.toggle("open");
     el.textContent = open ? el.getAttribute("data-full") : el.getAttribute("data-short");
   }
 
   out.addEventListener("click", function (e) {
-    var t = e.target.closest ? e.target.closest(".tr, button.done") : null;
+    var t = e.target.closest ? e.target.closest(".tr, button.done, button.back-btn") : null;
     if (!t) return;
     if (t.classList.contains("tr")) { toggleCut(t); return; }
+    if (t.classList.contains("back-btn")) {
+      showMsg("");
+      if (lastData) render(lastData); else load(false);
+      return;
+    }
 
     if (saving || loading) return;
     var name = t.getAttribute("data-name") || "this item";
     if (!window.confirm("Mark " + name + " as completed?")) return;
     saving = true;
-    btn.disabled = true;
+    syncButtons();
     t.disabled = true;
     t.textContent = "Saving...";
     showMsg("");
@@ -499,7 +563,7 @@
           showMsg(name + " marked as completed.", true);
           load(true);
         } else {
-          btn.disabled = false;
+          syncButtons();
           t.disabled = false;
           t.textContent = "Completed";
           showMsg(failText(d && d.error), false);
@@ -507,7 +571,7 @@
       })
       .catch(function () {
         saving = false;
-        btn.disabled = false;
+        syncButtons();
         t.disabled = false;
         t.textContent = "Completed";
         showMsg("Could not save. Check your connection and try again.", false);
@@ -520,7 +584,8 @@
   });
 
   btn.addEventListener("click", function () { load(false); });
-  btn.disabled = false;
+  lessonsBtn.addEventListener("click", loadLessons);
+  syncButtons();
   load(false);
 })();
 </script>
