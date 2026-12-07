@@ -281,7 +281,7 @@
 
   function esc(v) {
     return String(v == null ? "" : v).replace(/[&<>"]/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c];
     });
   }
   function tone(status) {
@@ -404,7 +404,7 @@
       '<div class="bar">TODAY\'S LESSON  (' + data.lessons.rows.length + ")</div>" +
         routineTable(data.lessons, "No lessons today.") +
       '<div class="bar">TODAY\'S REVISION  (' + data.revisions.rows.length + ")</div>" +
-        routineTable(data.revisions, "No revision today.") +
+        routineTable(data.revisions, "--------") +
       '<div class="bar">PROGRESS TILL TODAY  (' + esc(data.progress.upTo) + ")</div>" +
         summary(data.progress) + '<div style="height:14px"></div>' + table(data.progress);
   }
